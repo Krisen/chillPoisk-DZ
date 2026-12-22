@@ -2,31 +2,20 @@ int strLength(const std::string& s);
 
 int strLength(const std::string& s) {
     int count = 0;
-    for (int i = 0; i < (int)s.length(); i++) {
-        if (s[i] < 0) {
-            i++;
-        }
-        count++;
-    }
+    for (int i = 0; i < (int)s.length(); i += s[i] < 0 ? 2 : 1) count++;
     return count;
 }
 
 bool C::transform() {
-    if (strLength(Ct) % 5 != 0) {
-        return false;
-    }
+    if (strLength(Ct) % 5 != 0) return false;
+
     std::string small = "abcdefghijklmnopqrstuvwxyzабвгдеёжзийклмнопрстуфхцчшщъыьэюя";
-    std::string result = "";
-    for (int i = 0; i < (int)Ct.length(); i++) {
-        std::string letter = "";
-        letter += Ct[i];
-        if (Ct[i] < 0) {
-            i++;
-            letter += Ct[i];
-        }
-        if (small.find(letter) != std::string::npos) {
-            result += letter;
-        }
+    std::string result;
+    int n;
+    for (int i = 0; i < (int)Ct.length(); i += n) {
+        n = Ct[i] < 0 ? 2 : 1;
+        std::string letter = Ct.substr(i, n);
+        if (small.find(letter) != std::string::npos) result += letter;
     }
     Ct = result;
     return true;

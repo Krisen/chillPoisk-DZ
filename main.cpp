@@ -15,6 +15,9 @@ public:
     virtual void printstr(std::ostream& out) const;   // печать в файл
 };
 
+// Длина строки в символах (русская буква = 2 байта)
+int strLength(const std::string& s);
+
 // Запись информации в файл
 std::ostream& operator<<(std::ostream& out, const A& a);
 
@@ -41,6 +44,17 @@ public:
     void printstr(std::ostream& out) const override;   // переопределяет A
     void printstr() const override;                    // переопределяет B
 };
+
+int strLength(const std::string& s) {
+    int count = 0;
+    for (int i = 0; i < (int)s.length(); i++) {
+        if (s[i] < 0) {   // русская буква: пропускаем второй байт
+            i++;
+        }
+        count++;
+    }
+    return count;
+}
 
 // ---------- класс A ----------
 
@@ -101,13 +115,20 @@ C::C(const C& other) : A(other), B(other) {
 C::~C() {}
 
 bool C::transform() {
-    if (Ct.length() % 5 != 0) {
+    if (strLength(Ct) % 5 != 0) {
         return false;
     }
+    std::string small = "abcdefghijklmnopqrstuvwxyzабвгдеёжзийклмнопрстуфхцчшщъыьэюя";
     std::string result = "";
     for (int i = 0; i < (int)Ct.length(); i++) {
-        if (Ct[i] >= 'a' && Ct[i] <= 'z') {
-            result += Ct[i];
+        std::string letter = "";
+        letter += Ct[i];
+        if (Ct[i] < 0) {       // русская буква: берём второй байт
+            i++;
+            letter += Ct[i];
+        }
+        if (small.find(letter) != std::string::npos) {   // есть в списке строчных
+            result += letter;
         }
     }
     Ct = result;
@@ -118,9 +139,9 @@ bool C::transform() {
 void C::printstr(std::ostream& out) const {
     A::printstr(out);
     out << "Исходная строка S: " << getS() << "\n";
-    out << "Длина S: " << getS().length() << "\n";
+    out << "Длина S: " << strLength(getS()) << "\n";
     out << "Копия Ct: " << Ct << "\n";
-    out << "Длина Ct: " << Ct.length() << "\n";
+    out << "Длина Ct: " << strLength(Ct) << "\n";
 }
 
 // на экран

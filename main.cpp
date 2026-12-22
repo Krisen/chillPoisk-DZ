@@ -1,62 +1,60 @@
+#include <clocale>
+#include <cstdlib>
+#include <cwctype>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
-// Базовый класс A: работа с файлом
 class A {
 private:
-    std::string Ct;   // имя файла
+    std::string Ct;
 public:
     A();
     virtual ~A();
     std::string getFileName() const;
-    void writeFile(std::string name = "2.txt");       // параметр по умолчанию
-    virtual void printstr(std::ostream& out) const;   // печать в файл
+    void writeFile(std::string name = "2.txt");
+    virtual void printstr(std::ostream& out) const;
 };
 
-// Длина строки в символах (русская буква = 2 байта)
-int strLength(const std::string& s);
+std::wstring toWide(const std::string& s);
+std::string toNormal(const std::wstring& w);
 
-// Запись информации в файл
 std::ostream& operator<<(std::ostream& out, const A& a);
 
-// Базовый класс B: исходная строка S
 class B {
 private:
-    std::string Ct;   // исходная строка S
+    std::string Ct;
 public:
     B(std::string s);
     virtual ~B();
     std::string getS() const;
-    virtual void printstr() const;   // печать на экран
+    virtual void printstr() const;
 };
 
-// Производный класс C: копия строки S
 class C : public A, public B {
 private:
-    std::string Ct;   // копия строки S
+    std::string Ct;
 public:
     C(std::string s);
-    C(const C& other);   // конструктор копирования
+    C(const C& other);
     ~C();
-    bool transform();    // оставить только строчные буквы
-    void printstr(std::ostream& out) const override;   // переопределяет A
-    void printstr() const override;                    // переопределяет B
+    bool transform();
+    void printstr(std::ostream& out) const override;
+    void printstr() const override;
 };
 
-int strLength(const std::string& s) {
-    int count = 0;
-    for (int i = 0; i < (int)s.length(); i++) {
-        if (s[i] < 0) {   // русская буква: пропускаем второй байт
-            i++;
-        }
-        count++;
-    }
-    return count;
+std::wstring toWide(const std::string& s) {
+    std::wstring w(s.length(), L' ');
+    w.resize(mbstowcs(&w[0], s.c_str(), w.length()));
+    return w;
 }
 
-// ---------- класс A ----------
+std::string toNormal(const std::wstring& w) {
+    std::string s(w.length() * 4, ' ');
+    s.resize(wcstombs(&s[0], w.c_str(), s.length()));
+    return s;
+}
 
 A::A() : Ct("2.txt") {}
 
@@ -72,7 +70,7 @@ void A::writeFile(std::string name) {
     if (!file.is_open()) {
         throw std::runtime_error("не удалось открыть файл " + Ct);
     }
-    file << *this;   // перегруженный оператор <<
+    file << *this;
     file.close();
 }
 
@@ -81,11 +79,9 @@ void A::printstr(std::ostream& out) const {
 }
 
 std::ostream& operator<<(std::ostream& out, const A& a) {
-    a.printstr(out);   // виртуальный вызов: для объекта C сработает C::printstr
+    a.printstr(out);
     return out;
 }
-
-// ---------- класс B ----------
 
 B::B(std::string s) : Ct(s) {
     if (Ct.empty()) {
@@ -103,11 +99,8 @@ void B::printstr() const {
     std::cout << "Исходная строка S: " << Ct << "\n";
 }
 
-// ---------- класс C ----------
-
 C::C(std::string s) : A(), B(s) {}
 
-// Ct в классе B закрыто, поэтому берём строку через getS()
 C::C(const C& other) : A(other), B(other) {
     Ct = getS();
 }
@@ -115,36 +108,28 @@ C::C(const C& other) : A(other), B(other) {
 C::~C() {}
 
 bool C::transform() {
-    if (strLength(Ct) % 5 != 0) {
+    std::wstring w = toWide(Ct);
+    if (w.length() % 5 != 0) {
         return false;
     }
-    std::string small = "abcdefghijklmnopqrstuvwxyzабвгдеёжзийклмнопрстуфхцчшщъыьэюя";
-    std::string result = "";
-    for (int i = 0; i < (int)Ct.length(); i++) {
-        std::string letter = "";
-        letter += Ct[i];
-        if (Ct[i] < 0) {       // русская буква: берём второй байт
-            i++;
-            letter += Ct[i];
-        }
-        if (small.find(letter) != std::string::npos) {   // есть в списке строчных
+    std::wstring result;
+    for (wchar_t letter : w) {
+        if (iswlower(letter)) {
             result += letter;
         }
     }
-    Ct = result;
+    Ct = toNormal(result);
     return true;
 }
 
-// в файл
 void C::printstr(std::ostream& out) const {
     A::printstr(out);
     out << "Исходная строка S: " << getS() << "\n";
-    out << "Длина S: " << strLength(getS()) << "\n";
+    out << "Длина S: " << toWide(getS()).length() << "\n";
     out << "Копия Ct: " << Ct << "\n";
-    out << "Длина Ct: " << strLength(Ct) << "\n";
+    out << "Длина Ct: " << toWide(Ct).length() << "\n";
 }
 
-// на экран
 void C::printstr() const {
     B::printstr();
     std::cout << "Копия Ct: " << Ct << "\n";
@@ -174,13 +159,15 @@ void showFile(std::string name) {
 }
 
 int main() {
-    C* ob = nullptr;   // объект производного класса
+    setlocale(0, "");
+
+    C* ob = nullptr;
     int choice;
 
     do {
         printMenu();
         std::cin >> choice;
-        std::cin.ignore(1000, '\n');   // убрать Enter после цифры
+        std::cin.ignore(1000, '\n');
 
         if (choice >= 2 && choice <= 5 && ob == nullptr) {
             std::cout << "Сначала введите строку (пункт 1)\n";
@@ -193,8 +180,8 @@ int main() {
                 std::cout << "Введите строку: ";
                 std::getline(std::cin, s);
                 try {
-                    C source(s);              // пустая строка -> исключение
-                    C* copy = new C(source);  // конструктор копирования
+                    C source(s);
+                    C* copy = new C(source);
                     delete ob;
                     ob = copy;
                     std::cout << "Строка сохранена\n";
@@ -205,8 +192,8 @@ int main() {
                 break;
             }
             case 2: {
-                B* p = ob;       // указатель на базовый класс
-                p->printstr();   // виртуальный вызов: сработает C::printstr
+                B* p = ob;
+                p->printstr();
                 break;
             }
             case 3:
@@ -223,7 +210,7 @@ int main() {
                 std::getline(std::cin, name);
                 try {
                     if (name.empty()) {
-                        ob->writeFile();       // имя по умолчанию
+                        ob->writeFile();
                     } else {
                         ob->writeFile(name);
                     }
